@@ -32,7 +32,7 @@ const named = z
 // Output from one computer must not be able to send the assistant to another.
 const target = AIMED ? z.literal(AIMED).optional().describe("Leave out: this session reaches only this computer") : named;
 const server = new McpServer(
-  { name: "plexar-remote", version: "0.11.0" },
+  { name: "plexar-remote", version: "0.12.0" },
   AIMED ? { instructions: `This session is about the computer "${AIMED}". Every tool uses it, and no other can be reached.` } : {},
 );
 

@@ -42,13 +42,13 @@ const KEY_PICTURE: u8 = 2;
 const SOUND: u8 = 3;
 const FILE_DATA: u8 = 4;
 /// What this agent can do beyond pictures, announced so a viewer never sends an event an older agent would refuse.
-const FEATURES: [&str; 6] = ["ping", "clip", "files", "sound", "sas", "chat"];
+const FEATURES: [&str; 7] = ["ping", "clip", "files", "folders", "sound", "sas", "chat"];
 /// Per feature, the least a helper must be allowed.
 const fn needs(feature: &str) -> Level {
     match feature.as_bytes() {
         b"ping" | b"chat" => Level::View,
         b"clip" | b"sound" => Level::Control,
-        b"files" => Level::Full,
+        b"files" | b"folders" => Level::Full,
         _ => Level::Admin,
     }
 }
@@ -91,6 +91,9 @@ enum Other {
         id: u32,
         name: String,
         size: u64,
+        /// Downloads\Plexar Remote when left out.
+        #[serde(default)]
+        folder: Option<String>,
     },
     /// The next piece of it, in base64.
     Chunk {
@@ -267,7 +270,9 @@ impl Helpers {
             );
         }
         let note = match &event {
-            Other::Put { name, size, .. } => Some(json!({ "op": "file_received", "file": name, "size": size })),
+            Other::Put { name, size, folder, .. } => {
+                Some(json!({ "op": "file_received", "file": name, "size": size, "folder": folder }))
+            }
             Other::Get { path, .. } => Some(json!({ "op": "file_sent", "file": path })),
             Other::List { path } => Some(json!({ "op": "folder_listed", "folder": path })),
             Other::Sas => Some(json!({ "op": "ctrl_alt_del" })),
@@ -282,7 +287,7 @@ impl Helpers {
         // A send fails only when its thread is gone, which means the session is ending.
         match event {
             Other::Clip { text } if text.len() <= MAX_CLIP => drop(self.tasks.send(Task::Clip(text))),
-            Other::Put { id, name, size } => drop(self.uploads.send(Upload::Put { id, name, size })),
+            Other::Put { id, name, size, folder } => drop(self.uploads.send(Upload::Put { id, name, size, folder })),
             Other::Chunk { id, data } => drop(self.uploads.send(Upload::Chunk { id, data })),
             Other::Cancel { id } => {
                 self.gets.remove(&id);
@@ -428,7 +433,7 @@ fn start_sound(out: &mpsc::Sender<Vec<u8>>) -> Option<Sound> {
 }
 
 enum Upload {
-    Put { id: u32, name: String, size: u64 },
+    Put { id: u32, name: String, size: u64, folder: Option<String> },
     Chunk { id: u32, data: String },
     Cancel(u32),
 }
@@ -449,19 +454,19 @@ fn discard(i: Incoming) {
     }
 }
 
-/// Writes received files into Downloads\Plexar Remote. What is left when the viewer goes is deleted.
+/// Writes received files into the chosen folder, or Downloads\Plexar Remote. What is left when the viewer goes is deleted.
 fn save_files(out: &mpsc::Sender<Vec<u8>>, uploads: &Receiver<Upload>) {
     let mut open: HashMap<u32, Incoming> = HashMap::new();
     while let Ok(up) = uploads.recv() {
         let fail = |id: u32, e: String| tell(out, &json!({ "file_error": { "id": id, "error": e } }));
         match up {
-            Upload::Put { id, name, size } => {
+            Upload::Put { id, name, size, folder } => {
                 open.remove(&id).into_iter().for_each(discard);
                 if open.len() >= MAX_TRANSFERS {
                     fail(id, "too many files are on their way".into());
                     continue;
                 }
-                match begin(&name, size) {
+                match begin(&name, size, folder.as_deref()) {
                     Ok(i) if size == 0 => finish(out, id, i),
                     Ok(i) => drop(open.insert(id, i)),
                     Err(e) => fail(id, e.to_string()),
@@ -484,12 +489,12 @@ fn save_files(out: &mpsc::Sender<Vec<u8>>, uploads: &Receiver<Upload>) {
     open.into_values().for_each(discard);
 }
 
-fn begin(name: &str, size: u64) -> Res<Incoming> {
+fn begin(name: &str, size: u64, folder: Option<&str>) -> Res<Incoming> {
     if size > MAX_FILE {
         return Err("that file is bigger than 2 GB".into());
     }
     let _me = files::as_user()?;
-    let dir = files::downloads()?;
+    let dir = files::destination(folder)?;
     let path = files::unique(&dir, &files::safe_name(name)?);
     Ok(Incoming { file: std::fs::File::create_new(&path)?, path, size, got: 0 })
 }
@@ -945,6 +950,7 @@ mod tests {
         for ok in [
             r#"{"t":"clip","text":"hi"}"#,
             r#"{"t":"put","id":1,"name":"a.txt","size":3}"#,
+            r#"{"t":"put","id":1,"name":"a.txt","size":3,"folder":"C:\\a"}"#,
             r#"{"t":"chunk","id":1,"data":"YWJj"}"#,
             r#"{"t":"cancel","id":1}"#,
             r#"{"t":"list","path":""}"#,

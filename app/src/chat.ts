@@ -39,11 +39,11 @@ box.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); void submit(); }
 });
 
-void listen<{ from: string; text: string }>("chat", (e) => add(String(e.payload.text), false));
-void listen("chat_end", () => {
+const listening = [listen<{ from: string; text: string }>("chat", (e) => add(String(e.payload.text), false)), listen("chat_end", () => {
   const status = $("status");
   status.textContent = `${helper} left the chat.`;
   status.hidden = false;
   box.disabled = send.disabled = true;
-});
+})];
+void Promise.all(listening).then(() => invoke("chat_ready"));
 box.focus();

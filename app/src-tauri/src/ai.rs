@@ -189,6 +189,19 @@ fn tools() -> Value {
             }
         },
         {
+            "name": "type_command",
+            "description": "Put a command in the helper's terminal box without running it. Use this when the helper wants \
+                to read, change or run it themselves. You see its output only if the helper sends it to you.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "shell": { "type": "string", "enum": ["powershell", "pwsh", "cmd", "bash"] },
+                    "command": { "type": "string", "minLength": 1, "maxLength": 20000 }
+                },
+                "required": ["command"]
+            }
+        },
+        {
             "name": "close_process",
             "description": "Close a program on the computer, using a pid and name from list_processes. Without force \
                 the program can still ask the user to save. force loses unsaved work, so confirm with the user first.",
@@ -210,7 +223,8 @@ fn system(target: &str) -> String {
     format!(
         "You help an IT helper diagnose the Windows computer named {target}. Be brief. To run something, call the \
         tool: the app shows the helper the exact command and runs it only if they allow it. Say what a change does \
-        before you make it."
+        before you make it. Results are in TOON: indented like YAML, with a list of similar things as \
+        name[count]{{columns}}: and then one row per line."
     )
 }
 
@@ -539,7 +553,7 @@ mod tests {
 
     #[test]
     fn every_provider_gets_the_conversation_and_the_tools() {
-        let names = ["diagnose", "list_processes", "run_command", "close_process"];
+        let names = ["diagnose", "list_processes", "run_command", "type_command", "close_process"];
         let (path, a) = request("anthropic", "m", "high", "DESK-1", &talk());
         assert_eq!((path, &a["output_config"]["effort"]), ("/messages", &json!("high")));
         assert_eq!(a["messages"].as_array().unwrap().len(), 3);
@@ -559,7 +573,7 @@ mod tests {
         assert_eq!(p["messages"].as_array().unwrap().len(), 4);
         assert_eq!(p["messages"][2]["tool_calls"][0]["function"]["arguments"], r#"{"check":"system"}"#);
         assert_eq!(p["messages"][3]["tool_call_id"], "c1");
-        for i in 0..4 {
+        for i in 0..names.len() {
             assert_eq!(a["tools"][i]["name"], names[i]);
             assert_eq!(o["tools"][i]["name"], names[i]);
             assert_eq!(p["tools"][i]["function"]["name"], names[i]);

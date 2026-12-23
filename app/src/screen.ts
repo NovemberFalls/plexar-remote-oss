@@ -326,7 +326,8 @@ function key(code: string, down: boolean) {
 canvas.onkeydown = (e) => { e.preventDefault(); key(e.code, true); };
 canvas.onkeyup = (e) => { e.preventDefault(); key(e.code, false); };
 const letGo = () => void send({ t: "let_go" });
-canvas.onblur = letGo;
+canvas.onblur = () => { letGo(); capture(); };
+canvas.onfocus = () => capture();
 addEventListener("blur", letGo);
 addEventListener("focus", () => {
   if (!document.getElementById("rail")!.contains(document.activeElement)) canvas.focus();
@@ -346,7 +347,25 @@ combos.onchange = () => {
   canvas.focus();
 };
 
-// ---- full screen: every key goes there, Windows keys and Alt+Tab included ----
+// ---- every key goes there, Windows keys and Alt+Tab included: in full screen, or with "All keys" on ----
+
+const allKeys = $<HTMLInputElement>("allkeys");
+allKeys.checked = localStorage.getItem("allkeys") === "on";
+/** Outside full screen only while the picture has focus, so typing in the side panel stays here. */
+function capture() {
+  const whole = document.documentElement.classList.contains("fullscreen");
+  void invoke("screen_immersive", { on: control && (whole || allKeys.checked && document.activeElement === canvas) });
+}
+allKeys.onchange = () => {
+  localStorage.setItem("allkeys", allKeys.checked ? "on" : "off");
+  if (allKeys.checked) brieflySay("Alt+Tab, the Windows key and other shortcuts now work on the other computer. Ctrl+Alt+Shift+F turns this off.");
+  canvas.focus();
+  capture();
+};
+function brieflySay(text: string) {
+  say(text);
+  setTimeout(() => { if (note.textContent === text) say(""); }, 4000);
+}
 
 const full = $("full");
 const held = new Set<number>();
@@ -354,13 +373,10 @@ async function fullScreen(on: boolean) {
   document.documentElement.classList.toggle("fullscreen", on);
   held.clear();
   letGo();
-  await invoke("screen_immersive", { on: on && control });
+  capture();
   await invoke("screen_fullscreen", { on });
   full.textContent = on ? "Leave full screen" : "Full screen";
-  if (on && control) {
-    say("All keys now go to the other computer. Ctrl+Alt+Shift+F leaves full screen.");
-    setTimeout(() => say(""), 3000);
-  }
+  if (on && control) brieflySay("All keys now go to the other computer. Ctrl+Alt+Shift+F leaves full screen.");
   canvas.focus();
 }
 full.onclick = () => void fullScreen(!document.documentElement.classList.contains("fullscreen"));
@@ -368,7 +384,13 @@ full.onclick = () => void fullScreen(!document.documentElement.classList.contain
 const LEAVE = [0x1d, 0x38, 0x2a, 0x21];
 void listen<{ scan: number; extended: boolean; down: boolean }>("key", ({ payload: k }) => {
   if (k.down) held.add(k.scan); else held.delete(k.scan);
-  if (k.down && LEAVE.every((s) => held.has(s))) return void fullScreen(false);
+  if (k.down && LEAVE.every((s) => held.has(s))) {
+    if (document.documentElement.classList.contains("fullscreen")) return void fullScreen(false);
+    held.clear();
+    letGo();
+    allKeys.click();
+    return;
+  }
   void send({ t: "key", ...k });
 });
 
@@ -442,6 +464,7 @@ function applyFeatures() {
 function applyControl() {
   controlBox.checked = control;
   combos.disabled = !control;
+  $("allbox").hidden = !control;
   canvas.style.cursor = control ? "" : "default";
   $("clipbox").hidden = !control || !features.has("clip");
   letGo();
@@ -454,7 +477,7 @@ clipBox.onchange = () => {
 controlBox.onchange = () => {
   control = controlBox.checked;
   applyControl();
-  if (document.documentElement.classList.contains("fullscreen")) void invoke("screen_immersive", { on: control });
+  capture();
   void shareClipboard();
   canvas.focus();
 };

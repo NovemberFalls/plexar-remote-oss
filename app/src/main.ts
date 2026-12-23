@@ -712,8 +712,11 @@ function machine(target: string, support: boolean) {
   function checks() {
     const out = h("div", "panel");
     const list = [["system", "Windows"], ["network", "Network"], ["devices", "Devices nearby"], ["onedrive", "OneDrive"], ["dropbox", "Dropbox"], ["excel", "Excel"], ["teams", "Teams"]];
+    const cards = new Map<string, HTMLElement>();
     const buttons = list.map(([check, label]) => button(label, "", async () => {
       const result = card(label, p("Checking…"));
+      cards.get(check)?.remove();
+      cards.set(check, result);
       out.prepend(result);
       try {
         const r = await ask<Report>({ op: "diagnose", check });
@@ -760,10 +763,10 @@ function machine(target: string, support: boolean) {
       choose.append(new Option(label, value));
     }
     const input = h("textarea", "mono");
-    Object.assign(input, { rows: 2, spellcheck: false, placeholder: "Type a command. Enter runs it, Shift+Enter adds a line." });
+    Object.assign(input, { rows: 1, spellcheck: false, placeholder: "Type a command", title: "Enter runs it, Shift+Enter adds a line" });
     input.setAttribute("aria-label", "Command");
     const { el: adminToggle, box: admin } = toggle("Run as administrator (full rights over that computer)", false);
-    const run = button("Run", "primary", async () => {
+    const run = button("Run", "primary small", async () => {
       const command = input.value.trim();
       if (!command) return;
       input.value = "";
@@ -788,7 +791,7 @@ function machine(target: string, support: boolean) {
     panel.replaceChildren(
       p("Runs as the signed-in user. Each command starts fresh in their user folder."),
       support ? "" : adminToggle,
-      log, h("div", "prompt", choose, input, run));
+      h("div", "term", log, h("div", "cmd", input), h("div", "termbar", choose, run)));
     input.focus();
   }
 }

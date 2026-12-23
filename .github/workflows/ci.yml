@@ -41,6 +41,7 @@ jobs:
         run: |
           pnpm --dir app install
           pnpm --dir app check
+          pnpm --dir app test
       - name: Cloudflare hub
         run: |
           pnpm --dir hub-worker install

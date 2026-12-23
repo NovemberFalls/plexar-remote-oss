@@ -11,8 +11,9 @@ You run the small server yourself. Licensed under AGPL-3.0. How it works: [docs/
 - A side panel in the viewer with Chat (with the person at the computer), AI (ask an assistant about that computer),
   Tools (health checks, programs, terminal) and Files.
   The AI takes your own API key: Anthropic, OpenAI, Plexar or any OpenAI-compatible address. You pick the model and effort.
-  It asks before it runs a command; type `!command` to run one yourself.
-- Clipboard sync, file transfer in both directions, sound from the remote computer, and Ctrl+Alt+Del (needs
+  It asks before it runs a command, or puts one in the terminal for you to run; type `!command` to run one yourself.
+- "All keys" and full screen send Alt+Tab, the Windows key and other shortcuts to that computer.
+- Clipboard sync, file transfer in both directions with a file browser and a choice of folder on either side, sound from the remote computer, and Ctrl+Alt+Del (needs
   administrator access on that computer).
 - Administrator access: a Windows service that also sees the lock screen and administrator prompts.
 - Network: any managed computer can keep pinging the devices around it. You name them on the server, see what is up or

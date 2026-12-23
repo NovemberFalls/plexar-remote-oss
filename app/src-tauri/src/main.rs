@@ -363,15 +363,73 @@ fn disguises(c: char) -> bool {
     matches!(c, '\u{ad}' | '\u{61c}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')
 }
 
-/// Starts a file the other computer is sending, in this user's Downloads\Plexar Remote. `name` is the one the helper
+/// The folders the helper chose, with the window each was chosen in.
+#[derive(Default)]
+struct Chosen(Mutex<Vec<(String, PathBuf)>>);
+
+/// Asks where to save, in Windows' own box. The page gets a number to pass to `file_begin` and never names a folder
+/// itself, so a flaw in it cannot write to, say, the Startup folder.
+#[tauri::command]
+async fn choose_folder(window: WebviewWindow) -> Reply<Option<usize>> {
+    let owner = window.hwnd().map_err(text)?.0 as usize;
+    let Some(path) = tauri::async_runtime::spawn_blocking(move || pick_folder(owner)).await.map_err(text)?? else {
+        return Ok(None);
+    };
+    let chosen = window.state::<Chosen>();
+    let mut all = chosen.0.lock().unwrap();
+    all.push((window.label().into(), path));
+    Ok(Some(all.len() - 1))
+}
+
+fn pick_folder(owner: usize) -> Reply<Option<PathBuf>> {
+    use windows::Win32::Foundation::{ERROR_CANCELLED, HWND};
+    use windows::Win32::System::Com::*;
+    use windows::Win32::UI::Shell::{
+        FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH,
+    };
+    let show = || -> windows::core::Result<PathBuf> {
+        // SAFETY: COM is ready on this thread; the returned string is copied and then freed once.
+        unsafe {
+            let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
+            dialog.SetOptions(dialog.GetOptions()? | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM)?;
+            dialog.SetTitle(windows::core::w!("Save to this folder"))?;
+            dialog.Show(Some(HWND(owner as *mut _)))?;
+            let name = dialog.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
+            let path = String::from_utf16_lossy(name.as_wide());
+            CoTaskMemFree(Some(name.0.cast()));
+            Ok(path.into())
+        }
+    };
+    // SAFETY: undone below, on the same thread, after everything made in between is gone.
+    unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.ok().map_err(text)?;
+    let picked = show();
+    unsafe { CoUninitialize() };
+    match picked {
+        Ok(path) => Ok(Some(path)),
+        Err(e) if e.code() == ERROR_CANCELLED.to_hresult() => Ok(None),
+        Err(e) => Err(text(e)),
+    }
+}
+
+/// Starts a file the other computer is sending, in the folder `choose_folder` numbered. `name` is the one the helper
 /// clicked in the other computer's list, so it is cleaned; anything that is not a plain file name becomes "file".
 /// The file is marked as from the internet before anything is in it, so Windows warns before opening it.
 #[tauri::command]
-fn file_begin(window: WebviewWindow, downloads: State<'_, Downloads>, id: u32, name: String) -> Reply<PathBuf> {
+fn file_begin(
+    window: WebviewWindow,
+    downloads: State<'_, Downloads>,
+    chosen: State<'_, Chosen>,
+    id: u32,
+    name: String,
+    folder: usize,
+) -> Reply<PathBuf> {
     let bad = |c: char| c.is_control() || disguises(c) || "<>:\"/\\|?*".contains(c);
     let cleaned: String = name.chars().map(|c| if bad(c) { '_' } else { c }).collect();
     let name = files::safe_name(cleaned.trim().trim_end_matches(['.', ' '])).unwrap_or_else(|_| "file".into());
-    let dir = files::downloads().map_err(text)?;
+    let dir = match chosen.0.lock().unwrap().get(folder) {
+        Some((label, dir)) if label == window.label() => dir.clone(),
+        _ => return Err("choose a folder first".into()),
+    };
     loop {
         let path = files::unique(&dir, &name);
         match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
@@ -464,6 +522,10 @@ fn screen_immersive(window: WebviewWindow, on: bool) -> Reply<()> {
     Ok(())
 }
 
+/// Keys whose press went to the other computer. A release of any other key stays here, or Windows would think a key
+/// held since before is still down.
+static TAKEN: Mutex<std::collections::BTreeSet<(u32, bool)>> = Mutex::new(std::collections::BTreeSet::new());
+
 /// A low-level hook sees keys before Windows acts on them, so Alt+Tab and the Windows key can be passed on.
 fn keyboard_hook() {
     use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
@@ -478,9 +540,22 @@ fn keyboard_hook() {
             if front && k.flags.0 & LLKHF_INJECTED.0 == 0 {
                 let down = matches!(w.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
                 let extended = k.flags.0 & LLKHF_EXTENDED.0 != 0;
-                let _ =
-                    win.emit_to(win.label(), "key", json!({ "scan": k.scanCode, "extended": extended, "down": down }));
-                return LRESULT(1);
+                let key = (k.scanCode, extended);
+                let mut taken = TAKEN.lock().unwrap();
+                let ours = down || taken.contains(&key);
+                if down {
+                    taken.insert(key);
+                } else {
+                    taken.remove(&key);
+                }
+                if ours {
+                    let _ = win.emit_to(
+                        win.label(),
+                        "key",
+                        json!({ "scan": k.scanCode, "extended": extended, "down": down }),
+                    );
+                    return LRESULT(1);
+                }
             }
         }
         unsafe { CallNextHookEx(None, code, w, l) }
@@ -605,6 +680,7 @@ fn main() {
         .manage(Screens::default())
         .manage(Ready::default())
         .manage(Downloads::default())
+        .manage(Chosen::default())
         .plugin(single)
         .on_window_event(|window, event| {
             if let WindowEvent::Destroyed = event {
@@ -674,6 +750,7 @@ fn main() {
                 update_now,
                 clip_get,
                 clip_set,
+                choose_folder,
                 file_begin,
                 file_append,
                 file_end,
@@ -716,10 +793,11 @@ fn guarded(all: Handler) -> Handler {
 }
 
 fn may_ask(label: &str, own: Option<&str>, command: &str, target: Option<&str>) -> bool {
-    const SCREEN: [&str; 11] = [
+    const SCREEN: [&str; 12] = [
         "call",
         "clip_get",
         "clip_set",
+        "choose_folder",
         "file_begin",
         "file_append",
         "file_end",
@@ -748,6 +826,37 @@ mod tests {
         assert!(!ask("call", Some("pc-2")) && !ask("launch_agent", Some("pc-2")) && !ask("ai_turn", Some("pc-2")));
         assert!(!ask("remove_computer", None) && !ask("set_hub", None) && !ask("screen_open", Some("pc-1")));
         assert!(!may_ask("screen-1", None, "call", Some("pc-1")) && may_ask("main", None, "set_hub", None));
+    }
+
+    /// Needs a signed-in desktop: opens Windows' folder box for a moment, once to cancel and once to accept.
+    #[test]
+    #[ignore]
+    fn the_folder_box_answers() {
+        use windows::Win32::Foundation::{LPARAM, WPARAM};
+        use windows::Win32::UI::WindowsAndMessaging::*;
+        let answer = |button: MESSAGEBOX_RESULT| {
+            let press = std::thread::spawn(move || {
+                for _ in 0..100 {
+                    std::thread::sleep(std::time::Duration::from_millis(100));
+                    // SAFETY: only finds a window by its title and posts it a button press.
+                    unsafe {
+                        let found = FindWindowW(None, windows::core::w!("Save to this folder"));
+                        if let Ok(w) = found.and_then(|w| {
+                            if IsWindowVisible(w).as_bool() { Ok(w) } else { Err(windows::core::Error::empty()) }
+                        }) {
+                            std::thread::sleep(std::time::Duration::from_millis(700));
+                            return PostMessageW(Some(w), WM_COMMAND, WPARAM(button.0 as usize), LPARAM(0)).unwrap();
+                        }
+                    }
+                }
+                panic!("the box did not open");
+            });
+            let picked = pick_folder(0).unwrap();
+            press.join().unwrap();
+            picked
+        };
+        assert_eq!(answer(IDCANCEL), None);
+        assert!(answer(IDOK).unwrap().is_dir());
     }
 
     #[test]

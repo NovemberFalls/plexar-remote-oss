@@ -1,6 +1,6 @@
 # How Plexar Remote works
 
-This describes version 0.11.0: the parts, how they find and trust each other, what happens during a connection, and what
+This describes version 0.12.0: the parts, how they find and trust each other, what happens during a connection, and what
 the design does and does not protect against.
 
 ## 1. The short version
@@ -212,6 +212,7 @@ list comes from the provider. The app calls it from Rust, not from the page.
 
 - The AI can run health checks and list programs without asking. Commands and closing programs need **Allow** each time.
   Invisible and direction-changing characters are shown, and a long command must be scrolled to its end first.
+- The AI can put a command in the terminal box, but only you can run it. It never replaces text that is already there.
 - `!command` runs a command yourself. The output becomes part of the conversation.
 - A saved key is tied to its address and is never sent to another one.
 - The conversation is kept only in memory. What is in it goes to the AI provider.
@@ -226,7 +227,8 @@ is the real protection.
 ## 10. The app's own windows
 
 The main window, each screen window and the chat window are separate. A screen window can call only the commands it needs,
-and only for its own computer, so a problem in the viewer does not open the rest of the app. Received files are marked as
+and only for its own computer, so a problem in the viewer does not open the rest of the app. You choose where received files go in Windows' own
+folder box, so the page itself can never name a folder. They are marked as
 downloaded from the internet, and unfinished ones are deleted.
 
 ## 11. Network monitoring

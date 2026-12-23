@@ -6,9 +6,12 @@ use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::Security::{ImpersonateLoggedOnUser, RevertToSelf};
+use windows::Win32::Storage::FileSystem::GetLogicalDrives;
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::RemoteDesktop::{WTSGetActiveConsoleSessionId, WTSQueryUserToken};
-use windows::Win32::UI::Shell::{FOLDERID_Downloads, FOLDERID_Profile, KF_FLAG_DEFAULT, SHGetKnownFolderPath};
+use windows::Win32::UI::Shell::{
+    FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Profile, KF_FLAG_DEFAULT, SHGetKnownFolderPath,
+};
 use windows::core::GUID;
 
 const MAX_ENTRIES: usize = 2000;
@@ -76,6 +79,31 @@ pub fn downloads() -> Res<PathBuf> {
     Ok(dir)
 }
 
+/// The folder the viewer chose for a file, or `downloads` when it chose none.
+pub fn destination(folder: Option<&str>) -> Res<PathBuf> {
+    let Some(folder) = folder else { return downloads() };
+    let dir = PathBuf::from(local(folder)?);
+    if dir.is_absolute() && dir.is_dir() { Ok(dir) } else { Err("that folder does not exist".into()) }
+}
+
+/// Shortcuts for the side of the file browser: the signed-in user's usual folders, then every drive.
+fn places() -> Vec<Value> {
+    let folders = [
+        ("Home", FOLDERID_Profile),
+        ("Desktop", FOLDERID_Desktop),
+        ("Documents", FOLDERID_Documents),
+        ("Downloads", FOLDERID_Downloads),
+    ];
+    let folders = folders.iter().filter_map(|(name, id)| {
+        let path = known_folder(id).ok()?;
+        Some(json!({ "name": name, "path": path.to_string_lossy() }))
+    });
+    // SAFETY: takes nothing and returns one bit per drive letter.
+    let mask = unsafe { GetLogicalDrives() };
+    let drives = ('A'..='Z').enumerate().filter(|(i, _)| mask >> i & 1 == 1);
+    folders.chain(drives.map(|(_, c)| json!({ "name": format!("{c}:"), "path": format!("{c}:\\") }))).collect()
+}
+
 /// The signed-in user's own folder, where browsing starts.
 pub fn profile() -> Res<PathBuf> {
     known_folder(&FOLDERID_Profile)
@@ -141,19 +169,23 @@ pub fn unique(dir: &Path, name: &str) -> PathBuf {
 /// One folder for the viewer's file browser: folders first, then names, entries that cannot be read left out.
 pub fn list(path: &str) -> Res<Value> {
     let dir = if path.is_empty() { profile()? } else { PathBuf::from(local(path)?) };
-    let mut entries: Vec<(bool, String, u64)> = std::fs::read_dir(&dir)?
+    let mut entries: Vec<(bool, String, u64, Option<u64>)> = std::fs::read_dir(&dir)?
         .filter_map(|e| {
             let e = e.ok()?;
             let meta = e.metadata().ok()?;
-            Some((meta.is_dir(), e.file_name().to_string_lossy().into_owned(), meta.len()))
+            let modified = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok());
+            let name = e.file_name().to_string_lossy().into_owned();
+            Some((meta.is_dir(), name, meta.len(), modified.map(|d| d.as_secs())))
         })
         .collect();
-    entries.sort_by_key(|(dir, name, _)| (!dir, name.to_lowercase()));
+    entries.sort_by_key(|(dir, name, ..)| (!dir, name.to_lowercase()));
     entries.truncate(MAX_ENTRIES);
-    let entries: Vec<Value> =
-        entries.into_iter().map(|(dir, name, size)| json!({ "name": name, "dir": dir, "size": size })).collect();
+    let entries: Vec<Value> = entries
+        .into_iter()
+        .map(|(dir, name, size, modified)| json!({ "name": name, "dir": dir, "size": size, "modified": modified }))
+        .collect();
     let parent = dir.parent().map(|p| p.to_string_lossy().into_owned());
-    Ok(json!({ "path": dir.to_string_lossy(), "parent": parent, "entries": entries }))
+    Ok(json!({ "path": dir.to_string_lossy(), "parent": parent, "entries": entries, "places": places() }))
 }
 
 #[cfg(test)]
@@ -178,6 +210,17 @@ mod tests {
         }
         assert!(local(r"C:\Users").is_ok());
         assert!(local(r"\Windows").is_ok());
+    }
+
+    #[test]
+    fn a_file_goes_only_to_a_local_folder_that_exists() {
+        let dir = std::env::temp_dir();
+        assert_eq!(destination(dir.to_str()).unwrap(), dir);
+        for bad in [r"\\server\share", r"C:\no such folder", "", "src"] {
+            assert!(destination(Some(bad)).is_err(), "{bad:?}");
+        }
+        let shown = list(dir.to_str().unwrap()).unwrap();
+        assert!(shown["places"].as_array().unwrap().iter().any(|p| p["name"] == "C:" && p["path"] == "C:\\"));
     }
 
     /// Outside the service agent, working "as the user" changes nothing: files are made and removed as before.
