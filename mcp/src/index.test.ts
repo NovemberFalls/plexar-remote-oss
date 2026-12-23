@@ -24,12 +24,12 @@ const cli = (...args: string[]) => execFileSync(bin("plexar-remote"), args, { en
 
 const sha = (label: string, text: string) => createHash("sha256").update(`${label}\0${text}`).digest();
 
-async function openInvite(code: string) {
+async function takeInvite(code: string) {
   const ws = new WebSocket(`${HUB}/ws`);
   await once(ws, "open");
-  ws.send(JSON.stringify({ open: sha("room-code", code).toString("hex") }));
+  ws.send(JSON.stringify({ take: sha("room-code", code).toString("hex") }));
   const [{ data }] = await once(ws, "message");
-  const sealed = Buffer.from(JSON.parse(data).data, "hex");
+  const sealed = Buffer.from(JSON.parse(data).keys, "hex");
   const key = createDecipheriv("aes-256-gcm", sha("invite", code), sealed.subarray(0, 12)).setAuthTag(sealed.subarray(-16));
   return JSON.parse(Buffer.concat([key.update(sealed.subarray(12, -16)), key.final()]).toString());
 }
@@ -45,7 +45,7 @@ before(async () => {
   cli("server-init", HUB);
   const code = cli("invite", "test-pc", "always").trim().split("#")[1];
   // What `join` would write. Joining for real asks for an administrator's approval.
-  writeFileSync(join(home, "agent.json"), JSON.stringify((await openInvite(code)).device));
+  writeFileSync(join(home, "agent.json"), JSON.stringify((await takeInvite(code)).device));
   running.push(spawn(bin("plexar-remote"), ["agent"], { env, stdio: "ignore" }));
   const server = fileURLToPath(new URL("index.ts", import.meta.url));
   await client.connect(new StdioClientTransport({ command: process.execPath, args: [server], env }));
