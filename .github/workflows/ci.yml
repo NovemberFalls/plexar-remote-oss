@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - name: Format
+        shell: bash
+        run: |
+          cargo fmt --all -- --config max_width=120,use_small_heuristics=Max
+          git diff --exit-code -- . ':!agent/src/checks.rs'
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Rust tests
+        run: cargo test
+      - name: MCP server
+        run: |
+          pnpm --dir mcp install
+          pnpm --dir mcp test
+      - name: App
+        run: |
+          pnpm --dir app install
+          pnpm --dir app check
+      - name: Cloudflare hub
+        run: |
+          pnpm --dir hub-worker install
+          pnpm --dir hub-worker test

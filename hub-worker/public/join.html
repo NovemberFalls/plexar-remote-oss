@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Join with Plexar Remote</title>
+    <style>
+      :root { color-scheme: dark; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 16px/24px "Segoe UI", system-ui, sans-serif; color: #f3f1ec; background: linear-gradient(160deg, #0b1320, #12303c); }
+      main { max-width: 480px; margin: 24px; padding: 32px; border: 1px solid #ffffff29; border-radius: 24px; background: #101520b3; }
+      h1 { margin: 0 0 16px; font-size: 24px; line-height: 32px; font-weight: 500; }
+      p { margin: 0; color: #f3f1ecc7; }
+      ol { padding-left: 20px; display: grid; gap: 16px; }
+      a, button { display: inline-block; margin-top: 8px; padding: 8px 20px; border: 0; border-radius: 999px; font: inherit; font-weight: 500; color: #06111c; background: #4ea1e8; text-decoration: none; cursor: pointer; }
+      .plain { margin: 0; padding: 0; color: inherit; background: none; text-decoration: underline; }
+      p + p { margin-top: 12px; }
+      :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Join with Plexar Remote</h1>
+      <ol>
+        <li>On the Windows computer you want to set up, download and open the installer.<br /><a id="get" href="/download" download="PlexarRemote.exe">Download for Windows</a></li>
+        <li>Plexar Remote opens and shows who invited you and what they can do. Choose <strong>Allow</strong>.</li>
+        <li>Windows asks once for an administrator's approval. Choose <strong>Yes</strong>.</li>
+      </ol>
+      <p>Only continue if you know who sent you this link. It works once.</p>
+      <p>Already have the app? <button id="copy" class="plain" type="button">Copy the link</button> and paste it under Join with a link.</p>
+    </main>
+    <script>
+      // The part after # never leaves this browser, so the server does not see the code. The installer reads it from its
+      // own name.
+      const code = /^#[0-9A-Z]{20}$/.test(location.hash) ? location.hash.slice(1) : "";
+      if (code) document.getElementById("get").download = `PlexarRemote_${code}.exe`;
+      const copy = document.getElementById("copy");
+      copy.onclick = () => navigator.clipboard.writeText(location.href).then(() => { copy.textContent = "Copied"; });
+    </script>
+  </body>
+</html>

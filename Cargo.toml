@@ -1,0 +1,5 @@
+[workspace]
+members = ["agent", "hub", "app/src-tauri"]
+# The app needs its web files built first, so a plain `cargo build` leaves it out. Build it with pnpm.
+default-members = ["agent", "hub"]
+resolver = "3"

@@ -1,0 +1,17 @@
+{
+  "name": "plexar-remote-hub",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node test.ts",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261214.1",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
+    "wrangler": "4.174.0"
+  }
+}

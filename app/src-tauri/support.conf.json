@@ -1,0 +1,10 @@
+{
+  "productName": "Plexar Support",
+  "mainBinaryName": "Plexar Support",
+  "identifier": "dev.plexar.support",
+  "build": { "beforeBuildCommand": "pnpm web" },
+  "app": {
+    "windows": [{ "title": "Plexar Support", "width": 640, "height": 640, "minWidth": 420, "minHeight": 480 }]
+  },
+  "bundle": { "externalBin": null, "resources": null }
+}

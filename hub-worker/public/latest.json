@@ -1,0 +1,14 @@
+{
+  "version": "0.11.0",
+  "pub_date": "2026-12-23T09:35:14.787Z",
+  "platforms": {
+    "windows-x86_64": {
+      "url": "https://downloads.plexar.tech/remote/PlexarRemoteSetup_0.11.0.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdnNJb2R3SEdLQWd0Z2hJYkFMVUlEZUFrWm5RVnpiQnIyb09ocitPaW5La1hJV291dHN4aHl5ckhPVnUxZHVTYjJhZjlHZ2E4em84aHdqcW9oVysxRFkvcXA3a3BDeEFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDE4NTE0CWZpbGU6UGxleGFyUmVtb3RlU2V0dXBfMC4xMS4wLmV4ZQphR3hhTURXVVp2Zkx3MHdIdUFyL2FGQmROZUk1Smowd1p5T05UaTA5c0NwcFZnTFJUbVdtKy9pV2ZRR1ordE1BVE10UkxaZlZrWWJGbTArMGRnU21Cdz09Cg=="
+    }
+  },
+  "agent": {
+    "url": "https://downloads.plexar.tech/remote/plexar-remote_0.11.0.exe",
+    "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdnNJb2R3SEdLQWhBQTBnZ1c5am9TZ1plWXZ0U013eVdWalBSaFBWSjNCcDJWenZ2MjNRMWUrR20wNnV1am94dzQyVFl3cEdkNGpwVWcxSWgzRGVwWjh1bXN5amJtVFFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDE4NTE0CWZpbGU6cGxleGFyLXJlbW90ZV8wLjExLjAuZXhlCmswTXNZVmVydVd6YkVtQk1TYnE5ckV0ZFJaL0o2S2Y5VDdvWFQ5d3BjdG9pVmdoc2FKdGVyYmpDQ0JxRUFXNzNmaE1MVG11allQRjU0dVpGSDNwcUR3PT0K"
+  }
+}

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Screen - Plexar Remote</title>
+  </head>
+  <body class="viewer">
+    <header class="viewbar glass">
+      <div id="map" role="group" aria-label="Monitors" hidden></div>
+      <button id="pop" class="btn" type="button" title="Give this monitor its own window" hidden>Pop out</button>
+      <button id="all" class="btn" type="button" hidden>Open all monitors</button>
+      <span class="grow"></span>
+      <label class="check">Take control <input id="control" type="checkbox" role="switch" /></label>
+      <label class="check" id="clipbox" hidden title="Copy and paste between the two computers while this window is in front">Sync clipboard <input id="clipsync" type="checkbox" role="switch" /></label>
+      <label class="check" id="soundbox" hidden>Sound <input id="sound" type="checkbox" role="switch" /></label>
+      <button id="tools" class="btn" type="button" title="Health checks, programs and terminal for this computer">Tools</button>
+      <label class="check">Stats <input id="showstats" type="checkbox" role="switch" /></label>
+      <label class="check">Full resolution <input id="sharp" type="checkbox" role="switch" /></label>
+      <select id="keys" aria-label="Send keys">
+        <option value="">Send keys…</option>
+        <option value="MetaLeft">Start menu</option>
+        <option value="AltLeft+Tab">Alt+Tab</option>
+        <option value="MetaLeft+Tab">All open windows</option>
+        <option value="ControlLeft+ShiftLeft+Escape">Task Manager</option>
+        <option value="AltLeft+F4">Alt+F4</option>
+        <option value="sas" id="sas" hidden>Ctrl+Alt+Del</option>
+      </select>
+      <button id="full" class="btn" type="button">Full screen</button>
+      <button id="side" class="btn" type="button" aria-controls="rail" aria-expanded="false">Side panel</button>
+    </header>
+    <div class="work">
+    <main class="stage">
+      <canvas id="picture" tabindex="0" width="1600" height="900" aria-label="The other computer's screen"></canvas>
+      <p id="note" role="status" class="glass">Connecting…</p>
+      <p id="stats" class="glass" aria-live="off" hidden></p>
+    </main>
+    <aside id="rail" aria-label="Side panel" hidden>
+      <div id="tabs" role="tablist" aria-label="Side panel sections"></div>
+    </aside>
+    </div>
+    <script type="module" src="/src/screen.ts"></script>
+  </body>
+</html>
