@@ -23,7 +23,6 @@ interface Device extends About {
   level: Level; online: boolean; this_computer: boolean; first_seen: number; last_seen: number;
   id?: string; created?: number; invited_until?: number;
 }
-/** What a helper may do on a computer. Each includes the ones before it. */
 type Level = "view" | "control" | "full" | "admin";
 interface Reach { level: Level; all: boolean; groups: string[]; devices: string[] }
 interface Person { key: string; name: string; reach: Reach; created: number; first_seen: number; last_seen: number }
@@ -551,7 +550,6 @@ const LEVELS: Record<Level, [name: string, means: string]> = {
   admin: ["Administrator", "Also run commands as administrator, and use the lock screen and administrator prompts."],
 };
 
-/** Picks what someone may do, and on which computers. New groups can be named here too. */
 function reachFields(now: Reach, devices: Device[], groups: string[]) {
   const level = h("select");
   for (const [value, [label]] of Object.entries(LEVELS)) level.append(new Option(label, value));

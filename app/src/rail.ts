@@ -33,7 +33,6 @@ const sizeOf = (n: number) =>
   n >= 2 ** 30 ? `${(n / 2 ** 30).toFixed(1)} GB` : n >= 2 ** 20 ? `${(n / 2 ** 20).toFixed(1)} MB`
   : n >= 1024 ? `${Math.round(n / 1024)} KB` : `${n} bytes`;
 
-/** Spells out characters that show nothing, look like a space or turn the text around. */
 const visible = (text: string) =>
   text.replace(/[^\x20-\x7e\n\p{L}\p{N}\p{Mn}]|[\u115f\u1160\u3164\uffa0\ufe00-\ufe0f\u034f\u{e0100}-\u{e01ef}]/gu, (c) => `\\u{${c.codePointAt(0)!.toString(16)}}`);
 
