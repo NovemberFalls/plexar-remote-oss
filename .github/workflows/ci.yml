@@ -34,6 +34,7 @@ jobs:
         run: cargo test
       - name: MCP server
         run: |
+          cargo build --release
           pnpm --dir mcp install
           pnpm --dir mcp test
       - name: App
