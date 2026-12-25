@@ -118,6 +118,8 @@ Each helper has one level, which applies to every computer they were given. Each
 
 - The agent enforces the level for the first request and for every event during a screen session. The app hides what is
   not allowed, but that is only for convenience.
+- Keys go as positions on the keyboard. Characters typed without a key (dictation, on-screen keyboards) go as text, at the
+  same level, and are dropped if the agent there is older than this feature.
 - An unknown level makes the page unreadable, so it lets nobody in.
 - The server's owner is always Administrator. So is someone using a support code, though a support session has no
   administrator rights to give.

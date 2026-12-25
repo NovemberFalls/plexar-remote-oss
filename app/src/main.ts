@@ -95,8 +95,9 @@ function toast(message: string) {
 }
 
 /** Disabled while its work runs. A failure is shown as a toast unless the work handles it. */
-function button(label: string, cls: string, work: () => unknown) {
+function button(label: string, cls: string, work: () => unknown, of?: string) {
   const b = h("button", `btn ${cls}`, label);
+  if (of) b.setAttribute("aria-label", `${label} ${of}`);
   b.type = "button";
   b.onclick = async () => {
     b.disabled = true;
@@ -323,10 +324,10 @@ function computers() {
     h("span", d.online ? "dot on" : "dot"),
     h("div", "grow", h("strong", "", d.name), h("span", "muted", [status(d), d.user, d.location].filter(Boolean).join(" · ")), h("span", "hint", history(d))),
     d.this_computer && h("span", "pill", "This computer"),
-    reachable(d) && button("View screen", "", () => viewScreen(d.name, d.name, false)),
-    reachable(d) && d.level !== "view" && button("Remote control", d.online ? "primary" : "", () => viewScreen(d.name, d.name, true)),
-    reachable(d) && button("Tools", "", () => machine(d.name, false)),
-    d.id !== undefined && button("Edit", "", () => editComputer(d)));
+    reachable(d) && button("View screen", "", () => viewScreen(d.name, d.name, false), d.name),
+    reachable(d) && d.level !== "view" && button("Remote control", d.online ? "primary" : "", () => viewScreen(d.name, d.name, true), d.name),
+    reachable(d) && button("Tools", "", () => machine(d.name, false), d.name),
+    d.id !== undefined && button("Edit", "", () => editComputer(d), d.name));
   const draw = (devices: Device[], groups: string[]) => {
     bar.hidden = devices.length < 2;
     note.textContent = devices.length || groups.length ? "" : isServer() ? "No computers yet. Add one to get an installer you can send, or make your groups first." : `${app.helper!.by} has not given you any computers yet.`;
@@ -337,7 +338,7 @@ function computers() {
       const here = (inGroup.get(g) ?? []).sort(SORTS[sort.value]);
       const part = h("section", "rows",
         names.length > 1 || g ? h("div", "group", h("h2", "", g || "No group"), h("span", "muted", String(here.length)),
-          isServer() && g !== "" && button("Edit group", "", () => editGroup(g, devices))) : null,
+          isServer() && g !== "" && button("Edit group", "", () => editGroup(g, devices), g)) : null,
         ...here.map(row),
         here.length ? null : p("No computers in this group yet."));
       part.setAttribute("aria-label", g || "No group");
@@ -641,7 +642,7 @@ async function people() {
       h("div", "item", h("div", "grow", h("strong", "", app.helper!.name), h("span", "muted", "Every computer, and this list")), h("span", "pill", "You")),
       ...helpers.map((x) => h("div", "item", h("div", "grow", h("strong", "", x.name), h("span", "muted", `${LEVELS[x.reach.level][0]} · ${reaches(x.reach)}`),
           h("span", "hint", [x.created && `Link made ${when(x.created)}`, x.first_seen ? `First used ${when(x.first_seen)} · Last active ${ago(x.last_seen)}` : "Link not used yet"].filter(Boolean).join(" · "))),
-        button("Edit", "", () => editPerson(x, devices, groups))))),
+        button("Edit", "", () => editPerson(x, devices, groups), x.name)))),
   ], [button("Add person", "primary", () => addPerson(devices, groups))]);
 }
 
@@ -837,7 +838,7 @@ function site(name: string) {
   const history = h("details", "", h("summary", "", "What happened"), log);
   history.hidden = true;
   const el = h("section", "rows", h("div", "group", h("h2", "", name), count,
-    h("div", "actions", button("Map", "", () => map(name)), isServer() && button("Set up", "", () => setUp(name)))), list, history);
+    h("div", "actions", button("Map", "", () => map(name), name), isServer() && button("Set up", "", () => setUp(name), name))), list, history);
   el.setAttribute("aria-label", name);
   return {
     el,
@@ -937,12 +938,12 @@ async function setUp(target: string) {
     card("Devices", p(`${target} pings these, also while this app is closed.`),
       h("div", "rows", ...plan.devices.toSorted((a, b) => a.name.localeCompare(b.name)).map((d) => h("div", "item",
         h("div", "grow", h("strong", "", d.name), h("span", "muted", `${d.address} · every ${d.every_secs} seconds · down after ${d.misses} without an answer`)),
-        button("Edit", "", () => editTarget(target, plan, d))))),
+        button("Edit", "", () => editTarget(target, plan, d), d.name)))),
       h("div", "row", button("Find devices", "primary", () => findDevices(target, plan)), button("Add by address", "", () => editTarget(target, plan)))),
     card("API actions", p(`${target} calls these web addresses when a device goes down or comes back.`),
       h("div", "rows", ...plan.actions.map((a, i) => h("div", "item",
         h("div", "grow", h("strong", "", a.name), h("span", "muted", `${whenText[a.when]}, for ${names(a)}`)),
-        button("Edit", "", () => editAction(target, plan, i))))),
+        button("Edit", "", () => editAction(target, plan, i), `action ${a.name}`)))),
       h("div", "row", button("Add action", "", () => editAction(target, plan)))),
   ], [button("Back", "", network)]);
 }

@@ -42,12 +42,12 @@ const KEY_PICTURE: u8 = 2;
 const SOUND: u8 = 3;
 const FILE_DATA: u8 = 4;
 /// What this agent can do beyond pictures, announced so a viewer never sends an event an older agent would refuse.
-const FEATURES: [&str; 7] = ["ping", "clip", "files", "folders", "sound", "sas", "chat"];
+const FEATURES: [&str; 8] = ["ping", "char", "clip", "files", "folders", "sound", "sas", "chat"];
 /// Per feature, the least a helper must be allowed.
 const fn needs(feature: &str) -> Level {
     match feature.as_bytes() {
         b"ping" | b"chat" => Level::View,
-        b"clip" | b"sound" => Level::Control,
+        b"char" | b"clip" | b"sound" => Level::Control,
         b"files" | b"folders" => Level::Full,
         _ => Level::Admin,
     }
@@ -943,6 +943,7 @@ mod tests {
     fn viewer_messages_are_understood() {
         let read = |s: &str| serde_json::from_str::<Event>(s);
         assert!(matches!(read(r#"{"t":"move","x":0.5,"y":1}"#), Ok(Event::Input(Input::Move { .. }))));
+        assert!(matches!(read(r#"{"t":"char","unit":233}"#), Ok(Event::Input(Input::Char { unit: 233 }))));
         assert!(matches!(read(r#"{"t":"shown"}"#), Ok(Event::Control(Control::Shown))));
         assert!(matches!(read(r#"{"t":"watch","monitor":null,"max_side":1920}"#), Ok(Event::Control(_))));
         assert!(matches!(read(r#"{"t":"let_go"}"#), Ok(Event::Other(Other::LetGo))));

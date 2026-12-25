@@ -432,7 +432,12 @@ fn models(provider: &str, v: &Value) -> Vec<Value> {
                 if m["plexar"]["available"] == false {
                     name += " (not running)";
                 }
-                vec!["none", "low", "medium", "high", "xhigh"]
+                if provider == "plexar" {
+                    // shortcut: Qwen4 refuses "medium"; read each model's efforts once Plexar lists them.
+                    vec!["none", "low", "high", "xhigh"]
+                } else {
+                    vec!["none", "low", "medium", "high", "xhigh"]
+                }
             }
         };
         (!id.is_empty()).then(|| json!({ "id": id, "name": name, "efforts": efforts }))
@@ -619,6 +624,7 @@ mod tests {
         assert_eq!(ids("openai", openai), ["gpt-5", "o3"]);
         let plexar = json!({ "data": [{ "id": "q", "plexar": { "available": false } }, { "id": "c", "plexar": { "kind": "classifier" } }] });
         assert_eq!(models("plexar", &plexar)[0]["name"], "q (not running)");
+        assert_eq!(models("plexar", &plexar)[0]["efforts"], json!(["none", "low", "high", "xhigh"]));
         assert_eq!(ids("plexar", plexar), ["q"]);
         let claude = json!({ "data": [{ "id": "c", "display_name": "C", "capabilities": { "effort": { "supported": true,
             "low": { "supported": true }, "max": { "supported": false } } } }] });

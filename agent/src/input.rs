@@ -30,6 +30,10 @@ pub enum Input {
         extended: bool,
         down: bool,
     },
+    /// One UTF-16 unit typed without a key, as dictation tools and on-screen keyboards do. An emoji takes two.
+    Char {
+        unit: u16,
+    },
 }
 
 /// Remembers what is held down, so that a lost connection cannot leave a key stuck.
@@ -80,6 +84,10 @@ impl Hands {
                 };
                 key(scan, extended, down);
             }
+            Input::Char { unit } => {
+                keyboard(unit, KEYEVENTF_UNICODE);
+                keyboard(unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP);
+            }
         }
     }
 
@@ -126,6 +134,10 @@ fn key(scan: u16, extended: bool, down: bool) {
     if !down {
         flags |= KEYEVENTF_KEYUP;
     }
+    keyboard(scan, flags);
+}
+
+fn keyboard(scan: u16, flags: KEYBD_EVENT_FLAGS) {
     let ki = KEYBDINPUT { wScan: scan, dwFlags: flags, ..Default::default() };
     send(INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki } });
 }

@@ -55,7 +55,7 @@ let sending = false;
 
 /** One call at a time keeps the order. Mouse moves that pile up meanwhile collapse into the latest. */
 async function send(e: Event) {
-  if (!control && ["move", "button", "wheel", "key"].includes(e.t)) return;
+  if (!control && ["move", "button", "wheel", "key", "char"].includes(e.t)) return;
   if (e.t === "move" && queue.at(-1)?.t === "move") queue.pop();
   queue.push(e);
   if (sending) return;
@@ -323,7 +323,9 @@ function key(code: string, down: boolean) {
   const scan = extended ? EXTENDED[code] : KEYS[code];
   if (scan !== undefined) void send({ t: "key", scan, extended, down });
 }
-canvas.onkeydown = (e) => { e.preventDefault(); key(e.code, true); };
+// Dictation tools and on-screen keyboards type characters without a key: `code` is empty and only keypress has the character.
+canvas.onkeydown = (e) => { if (e.code) { e.preventDefault(); key(e.code, true); } };
+canvas.onkeypress = (e) => { e.preventDefault(); if (e.charCode && features.has("char")) void send({ t: "char", unit: e.charCode }); };
 canvas.onkeyup = (e) => { e.preventDefault(); key(e.code, false); };
 const letGo = () => void send({ t: "let_go" });
 canvas.onblur = () => { letGo(); capture(); };
@@ -486,6 +488,7 @@ let rail: ReturnType<typeof startRail> | undefined;
 document.documentElement.dataset.theme = localStorage.getItem("theme") ?? "dark";
 void invoke<{ control: boolean; target: string; name: string }>("screen_mode").then((mode) => {
   control = mode.control;
+  canvas.setAttribute("aria-label", `Screen of ${mode.name}`);
   applyControl();
   rail = startRail({
     target: mode.target,

@@ -66,8 +66,9 @@ export function startRail(host: Host) {
   const sees = (f: string) => host.features().has(f);
 
   /** Disabled while its work runs, with a failure shown in the status line. */
-  const button = (label: string, cls: string, work: () => unknown) => {
+  const button = (label: string, cls: string, work: () => unknown, of?: string) => {
     const b = h("button", `btn ${cls}`, label);
+    if (of) b.setAttribute("aria-label", `${label} ${of}`);
     b.type = "button";
     b.onclick = async () => {
       b.disabled = true;
@@ -75,7 +76,7 @@ export function startRail(host: Host) {
     };
     return b;
   };
-  const copy = (text: string) => button("Copy", "small", async () => { await navigator.clipboard.writeText(text); tell("Copied."); });
+  const copy = (text: string, of?: string) => button("Copy", "small", async () => { await navigator.clipboard.writeText(text); tell("Copied."); }, of);
   const effortName = (e: string) => (e === "none" ? "Off" : e.charAt(0).toUpperCase() + e.slice(1));
   const field = (label: string, input: HTMLElement) => {
     input.setAttribute("aria-label", label);
@@ -175,7 +176,7 @@ export function startRail(host: Host) {
         const label = `${use.name}${use.name === "run_command" || use.name === "type_command" ? `: ${String(use.input?.command ?? "")}` : use.input?.check ? ` ${use.input.check}` : ""}`;
         let body: string, bad = false;
         try { body = cut(await useTool(use)); } catch (e) { body = plain(e); bad = true; }
-        conversation.add("", h("details", "", h("summary", "", `${bad ? "Failed" : "Used"} ${label}`), h("pre", "", body), copy(body)), "tool");
+        conversation.add("", h("details", "", h("summary", "", `${bad ? "Failed" : "Used"} ${label}`), h("pre", "", body), copy(body, `the output of ${label}`)), "tool");
         results.push({ type: "tool_result", tool_use_id: use.id, content: body, ...(bad && { is_error: true }) });
       }
       messages.push({ role: "user", content: results });
@@ -192,7 +193,7 @@ export function startRail(host: Host) {
     const r = await ask<Ran>(
       { op: "run", shell: "powershell", admin: false, command, timeout_secs: 120 });
     const text = [r.stdout, r.stderr, r.timed_out ? "Stopped after 2 minutes." : r.exit_code !== 0 && `Exit code ${r.exit_code}.`].filter(Boolean).join("\n") || "Done, no output.";
-    const d = h("details", "", h("summary", "", `Ran ${command}`), h("pre", "", text), copy(text));
+    const d = h("details", "", h("summary", "", `Ran ${command}`), h("pre", "", text), copy(text, `the output of ${command}`));
     d.open = true;
     conversation.add("", d, "tool");
     share(command, r);
@@ -348,7 +349,7 @@ export function startRail(host: Host) {
       list.replaceChildren(...processes.map((x) => {
         const item = h("div", "item", h("div", "grow", h("strong", "", x.name), h("span", "muted", `${x.memory_mib} MB · process ${x.pid}`)),
           x.not_responding && h("span", "pill warn", "Not responding"));
-        item.append(button("Close", "", close(x, false, item)), button("Force close", "danger", close(x, true, item)));
+        item.append(button("Close", "", close(x, false, item), `${x.name}, process ${x.pid}`), button("Force close", "danger", close(x, true, item), `${x.name}, process ${x.pid}`));
         return item;
       }));
     } catch (e) { list.replaceChildren(h("p", "error", plain(e))); }
@@ -381,8 +382,8 @@ export function startRail(host: Host) {
         give.remove();
         choose("ai");
         prompt.focus();
-      });
-      entry.append(h("div", "row", copy(out.textContent ?? ""), give));
+      }, `the output of ${command}`);
+      entry.append(h("div", "row", copy(out.textContent ?? "", `the output of ${command}`), give));
     } catch (e) { out.replaceChildren(h("span", "stderr", plain(e))); }
     log.scrollTop = log.scrollHeight;
   });
@@ -437,7 +438,7 @@ export function startRail(host: Host) {
     const line = h("span", "muted", "Starting…");
     let ended = () => {};
     const t: Transfer = { row: h("div", "item"), line, name, done: false, stop() {}, over: new Promise((done) => { ended = done; }) };
-    const cancel = button("Cancel", "", async () => { t.stop(); cancelled(); await host.send({ t: "cancel", id }).catch(() => {}); });
+    const cancel = button("Cancel", "", async () => { t.stop(); cancelled(); await host.send({ t: "cancel", id }).catch(() => {}); }, name);
     t.stop = () => { t.done = true; cancel.remove(); ended(); };
     t.row.append(h("div", "grow", h("strong", "", name), line), cancel);
     moving.prepend(t.row);
@@ -588,7 +589,7 @@ export function startRail(host: Host) {
     if (failed !== undefined) throw failed;
     if (path) {
       t.line.textContent = `Saved to ${path}`;
-      t.row.append(button("Show in folder", "", () => invoke("show_in_folder", { path })));
+      t.row.append(button("Show in folder", "", () => invoke("show_in_folder", { path }), t.name));
     }
   }
   /** Stops a download and deletes what arrived of it. */
